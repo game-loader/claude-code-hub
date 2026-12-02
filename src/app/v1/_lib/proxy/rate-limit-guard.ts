@@ -5,6 +5,7 @@ import { resolveKeyCostResetAt, resolveUser5hCostResetAt } from "@/lib/rate-limi
 import { getResetInfo, getResetInfoWithMode } from "@/lib/rate-limit/time-utils";
 import { SessionManager } from "@/lib/session-manager";
 import { ERROR_CODES, getErrorMessageServer } from "@/lib/utils/error-messages";
+import { getPrepaidBalance } from "@/repository/prepaid-wallet";
 import { RateLimitError } from "./errors";
 import type { ProxySession } from "./session";
 
@@ -64,70 +65,90 @@ export class ProxyRateLimitGuard {
       user.limit5hCostResetAt ?? null
     );
 
-    // ========== 第一层：永久硬限制 ==========
+    const balance = await getPrepaidBalance(user.id);
+    session.prepaidBilling = balance !== null;
+    if (balance !== null) {
+      if (!(Number(balance) > 0)) {
+        const { getLocale } = await import("next-intl/server");
+        const message = await getErrorMessageServer(
+          await getLocale(),
+          ERROR_CODES.PREPAID_BALANCE_EMPTY
+        );
+        throw new RateLimitError(
+          "rate_limit_error",
+          message,
+          "prepaid_balance",
+          Math.max(0, -Number(balance)),
+          0,
+          null
+        );
+      }
+    } else {
+      // ========== 第一层：永久硬限制 ==========
 
-    // 1. Key 总限额（用户明确要求优先检查）
-    const keyTotalCheck = await RateLimitService.checkTotalCostLimit(
-      key.id,
-      "key",
-      key.limitTotalUsd ?? null,
-      { keyHash: key.key, resetAt: keyCostResetAt }
-    );
-
-    if (!keyTotalCheck.allowed) {
-      logger.warn(`[RateLimit] Key total limit exceeded: key=${key.id}, ${keyTotalCheck.reason}`);
-
-      const { getLocale } = await import("next-intl/server");
-      const locale = await getLocale();
-      const message = await getErrorMessageServer(locale, ERROR_CODES.RATE_LIMIT_TOTAL_EXCEEDED, {
-        current: (keyTotalCheck.current || 0).toFixed(4),
-        limit: (key.limitTotalUsd || 0).toFixed(4),
-      });
-
-      const noReset = "9999-12-31T23:59:59.999Z";
-
-      throw new RateLimitError(
-        "rate_limit_error",
-        message,
-        "usd_total",
-        keyTotalCheck.current || 0,
-        key.limitTotalUsd || 0,
-        noReset,
-        null
-      );
-    }
-
-    // 2. User 总限额（账号级永久预算）
-    const userTotalCheck = await RateLimitService.checkTotalCostLimit(
-      user.id,
-      "user",
-      user.limitTotalUsd ?? null,
-      { resetAt: user.costResetAt }
-    );
-
-    if (!userTotalCheck.allowed) {
-      logger.warn(
-        `[RateLimit] User total limit exceeded: user=${user.id}, ${userTotalCheck.reason}`
+      // 1. Key 总限额（用户明确要求优先检查）
+      const keyTotalCheck = await RateLimitService.checkTotalCostLimit(
+        key.id,
+        "key",
+        key.limitTotalUsd ?? null,
+        { keyHash: key.key, resetAt: keyCostResetAt }
       );
 
-      const { getLocale } = await import("next-intl/server");
-      const locale = await getLocale();
-      const message = await getErrorMessageServer(locale, ERROR_CODES.RATE_LIMIT_TOTAL_EXCEEDED, {
-        current: (userTotalCheck.current || 0).toFixed(4),
-        limit: (user.limitTotalUsd || 0).toFixed(4),
-      });
+      if (!keyTotalCheck.allowed) {
+        logger.warn(`[RateLimit] Key total limit exceeded: key=${key.id}, ${keyTotalCheck.reason}`);
 
-      const noReset = "9999-12-31T23:59:59.999Z";
+        const { getLocale } = await import("next-intl/server");
+        const locale = await getLocale();
+        const message = await getErrorMessageServer(locale, ERROR_CODES.RATE_LIMIT_TOTAL_EXCEEDED, {
+          current: (keyTotalCheck.current || 0).toFixed(4),
+          limit: (key.limitTotalUsd || 0).toFixed(4),
+        });
 
-      throw new RateLimitError(
-        "rate_limit_error",
-        message,
-        "usd_total",
-        userTotalCheck.current || 0,
-        user.limitTotalUsd || 0,
-        noReset,
-        null
+        const noReset = "9999-12-31T23:59:59.999Z";
+
+        throw new RateLimitError(
+          "rate_limit_error",
+          message,
+          "usd_total",
+          keyTotalCheck.current || 0,
+          key.limitTotalUsd || 0,
+          noReset,
+          null
+        );
+      }
+
+      // 2. User 总限额（账号级永久预算）
+      const userTotalCheck = await RateLimitService.checkTotalCostLimit(
+        user.id,
+        "user",
+        user.limitTotalUsd ?? null,
+        { resetAt: user.costResetAt }
       );
+
+      if (!userTotalCheck.allowed) {
+        logger.warn(
+          `[RateLimit] User total limit exceeded: user=${user.id}, ${userTotalCheck.reason}`
+        );
+
+        const { getLocale } = await import("next-intl/server");
+        const locale = await getLocale();
+        const message = await getErrorMessageServer(locale, ERROR_CODES.RATE_LIMIT_TOTAL_EXCEEDED, {
+          current: (userTotalCheck.current || 0).toFixed(4),
+          limit: (user.limitTotalUsd || 0).toFixed(4),
+        });
+
+        const noReset = "9999-12-31T23:59:59.999Z";
+
+        throw new RateLimitError(
+          "rate_limit_error",
+          message,
+          "usd_total",
+          userTotalCheck.current || 0,
+          user.limitTotalUsd || 0,
+          noReset,
+          null
+        );
+      }
     }
 
     // ========== 第二层：资源/频率保护 ==========
@@ -228,6 +249,8 @@ export class ProxyRateLimitGuard {
         );
       }
     }
+
+    if (session.prepaidBilling) return;
 
     // ========== 第三层：短期周期限额（混合检查）==========
 

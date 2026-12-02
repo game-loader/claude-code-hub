@@ -298,6 +298,7 @@ export async function createMessageRequest(
   const formattedCost = formatCostForStorage(data.cost_usd);
   const dbData = {
     providerId: data.provider_id,
+    prepaidBilling: data.prepaid_billing,
     userId: data.user_id,
     key: data.key,
     model: data.model,

@@ -9,6 +9,7 @@ import { ExpirationInfo } from "./_components/expiration-info";
 import { MyUsageHeader } from "./_components/my-usage-header";
 import { ProviderGroupInfo } from "./_components/provider-group-info";
 import { StatisticsSummaryCard } from "./_components/statistics-summary-card";
+import { TopupCard } from "./_components/topup-card";
 import { UsageLogsSection } from "./_components/usage-logs-section";
 
 export default function MyUsagePage() {
@@ -18,7 +19,7 @@ export default function MyUsagePage() {
   const [isQuotaLoading, setIsQuotaLoading] = useState(true);
   const [serverTimeZone, setServerTimeZone] = useState<string | undefined>(undefined);
 
-  const loadInitial = useCallback(() => {
+  const refreshQuota = useCallback(() => {
     setIsQuotaLoading(true);
 
     void getMyQuota()
@@ -26,15 +27,14 @@ export default function MyUsagePage() {
         if (quotaResult.ok) setQuota(quotaResult.data);
       })
       .finally(() => setIsQuotaLoading(false));
-
-    void getServerTimeZone().then((tzResult) => {
-      if (tzResult.ok) setServerTimeZone(tzResult.data.timeZone);
-    });
   }, []);
 
   useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
+    refreshQuota();
+    void getServerTimeZone().then((tzResult) => {
+      if (tzResult.ok) setServerTimeZone(tzResult.data.timeZone);
+    });
+  }, [refreshQuota]);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -67,7 +67,9 @@ export default function MyUsagePage() {
         </div>
       ) : null}
 
-      <CollapsibleQuotaCard quota={quota} loading={isQuotaLoading} />
+      <TopupCard quota={quota} onPaymentConfirmed={refreshQuota}>
+        <CollapsibleQuotaCard quota={quota} loading={isQuotaLoading} />
+      </TopupCard>
 
       <StatisticsSummaryCard serverTimeZone={serverTimeZone} />
 

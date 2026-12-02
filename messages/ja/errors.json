@@ -68,6 +68,7 @@
   "RATE_LIMIT_DAILY_ROLLING_EXCEEDED": "24時間ローリングウィンドウのコスト制限を超過しました：${current} USD（制限：${limit} USD）。使用量は過去24時間で徐々に解放されます",
   "RATE_LIMIT_WEEKLY_EXCEEDED": "週次コスト制限を超過しました：${current} USD（制限：${limit} USD）。{resetTime} にリセットされます",
   "RATE_LIMIT_MONTHLY_EXCEEDED": "月次コスト制限を超過しました：${current} USD（制限：${limit} USD）。{resetTime} にリセットされます",
+  "PREPAID_BALANCE_EMPTY": "アカウントの前払い残高が不足しています。チャージしてからご利用ください。",
   "RATE_LIMIT_TOTAL_EXCEEDED": "総支出制限を超過しました：${current} / ${limit} USD",
   "RATE_LIMIT_CONCURRENT_SESSIONS_EXCEEDED": "同時セッション制限を超過しました：現在 {current} セッション（制限：{limit}）。アクティブなセッションが完了するまでお待ちください",
   "RESOURCE_BUSY": "リソースは現在使用中です",

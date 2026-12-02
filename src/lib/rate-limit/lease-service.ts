@@ -75,8 +75,8 @@ export interface SettleLeaseBudgetsParams {
   requestId: string | number;
   cost: number;
   entities: {
-    key: LeaseSettlementEntity;
-    user: LeaseSettlementEntity;
+    key?: LeaseSettlementEntity;
+    user?: LeaseSettlementEntity;
     provider: LeaseSettlementEntity;
   };
 }
@@ -516,6 +516,7 @@ export class LeaseService {
 
     for (const entityType of LeaseService.SETTLEMENT_ENTITY_TYPES) {
       const entity = params.entities[entityType];
+      if (!entity) continue;
 
       for (const window of LeaseService.SETTLEMENT_WINDOWS) {
         targets.push({

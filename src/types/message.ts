@@ -368,6 +368,7 @@ export interface MessageRequest {
  * 创建消息请求数据
  */
 export interface CreateMessageRequestData {
+  prepaid_billing?: boolean;
   provider_id: number;
   user_id: number;
   key: string;

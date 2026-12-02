@@ -1040,7 +1040,7 @@ export class RateLimitService {
    * 5h 使用滚动窗口（ZSET），daily 根据模式选择滚动/固定窗口，周/月使用固定窗口（STRING）
    */
   static async trackCost(
-    keyId: number,
+    keyId: number | null,
     providerId: number,
     _sessionId: string,
     cost: number,
@@ -1089,7 +1089,7 @@ export class RateLimitService {
 
       const [ttlDailyKey, ttlDailyProvider, ttlDailyUser, ttlWeekly, ttlMonthly] =
         await Promise.all([
-          keyDailyMode === "fixed"
+          keyId !== null && keyDailyMode === "fixed"
             ? getFixedDailyTtl(keyDailyReset.normalized)
             : Promise.resolve(0),
           providerDailyMode === "fixed"
@@ -1105,23 +1105,25 @@ export class RateLimitService {
       const pipeline = redis.pipeline();
 
       // 1. 5h 窗口：rolling 使用 ZSET，fixed 仅在首个成功记账时创建 TTL 窗口
-      if (key5hMode === "rolling") {
-        RateLimitService.queueRollingCostWindow(
-          pipeline,
-          RateLimitService.get5hCostKey("key", keyId, "rolling"),
-          cost,
-          now,
-          window5h,
-          requestId,
-          21600
-        );
-      } else {
-        RateLimitService.queueFixedCostWindow(
-          pipeline,
-          RateLimitService.get5hCostKey("key", keyId, "fixed"),
-          cost,
-          5 * 3600
-        );
+      if (keyId !== null) {
+        if (key5hMode === "rolling") {
+          RateLimitService.queueRollingCostWindow(
+            pipeline,
+            RateLimitService.get5hCostKey("key", keyId, "rolling"),
+            cost,
+            now,
+            window5h,
+            requestId,
+            21600
+          );
+        } else {
+          RateLimitService.queueFixedCostWindow(
+            pipeline,
+            RateLimitService.get5hCostKey("key", keyId, "fixed"),
+            cost,
+            5 * 3600
+          );
+        }
       }
 
       if (provider5hMode === "rolling") {
@@ -1165,20 +1167,22 @@ export class RateLimitService {
       }
 
       // 2. daily 滚动窗口：使用 Lua 脚本（ZSET）
-      if (keyDailyMode === "rolling") {
-        RateLimitService.queueRollingCostWindow(
-          pipeline,
-          `key:${keyId}:cost_daily_rolling`,
-          cost,
-          now,
-          window24h,
-          requestId,
-          90000
-        );
-      } else {
-        const keyDailyKey = `key:${keyId}:cost_daily_${keyDailyReset.suffix}`;
-        pipeline.incrbyfloat(keyDailyKey, cost);
-        pipeline.expire(keyDailyKey, ttlDailyKey);
+      if (keyId !== null) {
+        if (keyDailyMode === "rolling") {
+          RateLimitService.queueRollingCostWindow(
+            pipeline,
+            `key:${keyId}:cost_daily_rolling`,
+            cost,
+            now,
+            window24h,
+            requestId,
+            90000
+          );
+        } else {
+          const keyDailyKey = `key:${keyId}:cost_daily_${keyDailyReset.suffix}`;
+          pipeline.incrbyfloat(keyDailyKey, cost);
+          pipeline.expire(keyDailyKey, ttlDailyKey);
+        }
       }
 
       if (providerDailyMode === "rolling") {
@@ -1216,11 +1220,13 @@ export class RateLimitService {
       }
 
       // 3. Key 与 Provider 的周/月固定窗口。User 长周期限额由 lease + PostgreSQL 权威用量负责。
-      pipeline.incrbyfloat(`key:${keyId}:cost_weekly`, cost);
-      pipeline.expire(`key:${keyId}:cost_weekly`, ttlWeekly);
+      if (keyId !== null) {
+        pipeline.incrbyfloat(`key:${keyId}:cost_weekly`, cost);
+        pipeline.expire(`key:${keyId}:cost_weekly`, ttlWeekly);
 
-      pipeline.incrbyfloat(`key:${keyId}:cost_monthly`, cost);
-      pipeline.expire(`key:${keyId}:cost_monthly`, ttlMonthly);
+        pipeline.incrbyfloat(`key:${keyId}:cost_monthly`, cost);
+        pipeline.expire(`key:${keyId}:cost_monthly`, ttlMonthly);
+      }
 
       pipeline.incrbyfloat(`provider:${providerId}:cost_weekly`, cost);
       pipeline.expire(`provider:${providerId}:cost_weekly`, ttlWeekly);

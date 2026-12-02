@@ -367,6 +367,8 @@ cch doctor            # 诊断集群与部署状态
 | `APP_URL`                                  | 空                       | 设置后 OpenAPI 文档 `servers` 将展示正确域名/端口。                          |
 | `API_TEST_TIMEOUT_MS`                      | `15000`                  | 供应商 API 测试超时时间（毫秒，范围 5000-120000），跨境网络可适当提高。      |
 
+用户可以用自己的 API Key 通过微信扫码充值。首次到账后，同一账号的所有 Key 共享按量扣减的预付余额。[蓝兔支付配置与充值说明](docs/ltzf-topups.md)
+
 > 布尔变量支持 `true/false` 或 `1/0`；在 `.env` 文件里写成带引号形式也没问题（dotenv 会解析并去掉引号）。更多字段参考 `.env.example`。
 
 ## ❓ FAQ

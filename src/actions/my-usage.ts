@@ -22,6 +22,7 @@ import { ERROR_CODES } from "@/lib/utils/error-messages";
 import { resolveSystemTimezone } from "@/lib/utils/timezone";
 import { LEDGER_BILLING_CONDITION } from "@/repository/_shared/ledger-conditions";
 import { EXCLUDE_WARMUP_CONDITION } from "@/repository/_shared/message-request-conditions";
+import { getPrepaidBalance } from "@/repository/prepaid-wallet";
 import { getSystemSettings } from "@/repository/system-config";
 import {
   findReadonlyUsageLogsBatchForKey,
@@ -173,6 +174,7 @@ export interface MyUsageMetadata {
 }
 
 export interface MyUsageQuota {
+  prepaidBalanceUsd?: string | null;
   keyLimit5hUsd: number | null;
   keyLimitDailyUsd: number | null;
   keyLimitWeeklyUsd: number | null;
@@ -414,60 +416,68 @@ export async function getMyQuota(): Promise<ActionResult<MyUsageQuota>> {
       user.limitConcurrentSessions ?? null
     );
 
-    const [keyCosts, keyFixed5hUsd, keyConcurrent, userCosts, userFixed5hUsd, userKeyConcurrent] =
-      await Promise.all([
-        // Key 配额：直接查 DB（与 User 保持一致，解决数据源不一致问题）
-        sumKeyQuotaCostsById(
-          key.id,
-          {
-            range5h: keyClippedRange5h,
-            rangeDaily: clippedKeyDaily,
-            rangeWeekly: keyClippedRangeWeekly,
-            rangeMonthly: keyClippedRangeMonthly,
-          },
-          ALL_TIME_MAX_AGE_DAYS,
-          keyCostResetAtResolved
-        ),
-        (key.limit5hResetMode ?? "rolling") === "fixed"
-          ? RateLimitService.getCurrentCost(
-              key.id,
-              "key",
-              "5h",
-              key.dailyResetTime ?? "00:00",
-              "fixed",
-              {
-                costResetAt: keyCostResetAtResolved,
-              }
-            )
-          : Promise.resolve(null),
-        SessionTracker.getKeySessionCount(key.id),
-        // User 配额：直接查 DB
-        sumUserQuotaCosts(
-          user.id,
-          {
-            range5h: userClippedRange5h,
-            rangeDaily: clippedUserDaily,
-            rangeWeekly: userClippedRangeWeekly,
-            rangeMonthly: userClippedRangeMonthly,
-          },
-          ALL_TIME_MAX_AGE_DAYS,
-          userCostResetAt
-        ),
-        (user.limit5hResetMode ?? "rolling") === "fixed"
-          ? RateLimitService.getCurrentCost(
-              user.id,
-              "user",
-              "5h",
-              user.dailyResetTime ?? "00:00",
-              "fixed",
-              {
-                costResetAt: userCostResetAt,
-                limit5hCostResetAt: user.limit5hCostResetAt ?? null,
-              }
-            )
-          : Promise.resolve(null),
-        getUserConcurrentSessions(user.id),
-      ]);
+    const [
+      keyCosts,
+      keyFixed5hUsd,
+      keyConcurrent,
+      userCosts,
+      userFixed5hUsd,
+      userKeyConcurrent,
+      prepaidBalanceUsd,
+    ] = await Promise.all([
+      // Key 配额：直接查 DB（与 User 保持一致，解决数据源不一致问题）
+      sumKeyQuotaCostsById(
+        key.id,
+        {
+          range5h: keyClippedRange5h,
+          rangeDaily: clippedKeyDaily,
+          rangeWeekly: keyClippedRangeWeekly,
+          rangeMonthly: keyClippedRangeMonthly,
+        },
+        ALL_TIME_MAX_AGE_DAYS,
+        keyCostResetAtResolved
+      ),
+      (key.limit5hResetMode ?? "rolling") === "fixed"
+        ? RateLimitService.getCurrentCost(
+            key.id,
+            "key",
+            "5h",
+            key.dailyResetTime ?? "00:00",
+            "fixed",
+            {
+              costResetAt: keyCostResetAtResolved,
+            }
+          )
+        : Promise.resolve(null),
+      SessionTracker.getKeySessionCount(key.id),
+      // User 配额：直接查 DB
+      sumUserQuotaCosts(
+        user.id,
+        {
+          range5h: userClippedRange5h,
+          rangeDaily: clippedUserDaily,
+          rangeWeekly: userClippedRangeWeekly,
+          rangeMonthly: userClippedRangeMonthly,
+        },
+        ALL_TIME_MAX_AGE_DAYS,
+        userCostResetAt
+      ),
+      (user.limit5hResetMode ?? "rolling") === "fixed"
+        ? RateLimitService.getCurrentCost(
+            user.id,
+            "user",
+            "5h",
+            user.dailyResetTime ?? "00:00",
+            "fixed",
+            {
+              costResetAt: userCostResetAt,
+              limit5hCostResetAt: user.limit5hCostResetAt ?? null,
+            }
+          )
+        : Promise.resolve(null),
+      getUserConcurrentSessions(user.id),
+      getPrepaidBalance(user.id),
+    ]);
 
     const {
       cost5h: keyCurrent5hUsd,
@@ -487,6 +497,7 @@ export async function getMyQuota(): Promise<ActionResult<MyUsageQuota>> {
     const resolvedUserCurrent5hUsd = userFixed5hUsd ?? userCurrent5hUsd;
 
     const quota: MyUsageQuota = {
+      prepaidBalanceUsd,
       keyLimit5hUsd: key.limit5hUsd ?? null,
       keyLimitDailyUsd: key.limitDailyUsd ?? null,
       keyLimitWeeklyUsd: key.limitWeeklyUsd ?? null,

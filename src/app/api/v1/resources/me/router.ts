@@ -21,6 +21,7 @@ import {
   listMeUsageLogsFull,
   listMeUsageModels,
 } from "./handlers";
+import { registerTopupRoutes } from "./topups";
 
 export const meRouter = new OpenAPIHono({
   defaultHook: (result, c) => {
@@ -245,3 +246,5 @@ meRouter.openapi(
   }),
   getMeIpGeo as never
 );
+
+registerTopupRoutes(meRouter);

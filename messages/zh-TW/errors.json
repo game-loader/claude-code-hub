@@ -68,6 +68,7 @@
   "RATE_LIMIT_DAILY_ROLLING_EXCEEDED": "24小時滾動視窗消費超限：當前 ${current} USD（限制：${limit} USD）。消費將在過去24小時內逐漸釋放",
   "RATE_LIMIT_WEEKLY_EXCEEDED": "週消費超限：當前 ${current} USD（限制：${limit} USD）。將於 {resetTime} 重置",
   "RATE_LIMIT_MONTHLY_EXCEEDED": "月消費超限：當前 ${current} USD（限制：${limit} USD）。將於 {resetTime} 重置",
+  "PREPAID_BALANCE_EMPTY": "帳號儲值餘額已用盡，請儲值後繼續使用。",
   "RATE_LIMIT_TOTAL_EXCEEDED": "總消費上限已達到：${current} / ${limit} USD",
   "RATE_LIMIT_CONCURRENT_SESSIONS_EXCEEDED": "並發 Session 超限：當前 {current} 個（限制：{limit} 個）。請等待活躍 Session 完成",
   "RESOURCE_BUSY": "資源正在使用中",

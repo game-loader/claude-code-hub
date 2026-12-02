@@ -71,6 +71,7 @@ vi.mock("@/repository/system-config", () => ({
 vi.mock("@/repository/message", () => ({
   updateMessageRequestCost: vi.fn(),
   updateMessageRequestCostWithBreakdown: vi.fn(),
+  updateMessageRequestWinnerCost: vi.fn(),
   updateMessageRequestDetails: vi.fn(),
   updateMessageRequestDetailsDurably: vi.fn(),
   updateMessageRequestDetailsIfUnfinalized: vi.fn(),
@@ -119,6 +120,8 @@ import { SessionManager } from "@/lib/session-manager";
 import { RateLimitService } from "@/lib/rate-limit";
 import { SessionTracker } from "@/lib/session-tracker";
 import {
+  updateMessageRequestWinnerCost,
+  updateMessageRequestCostWithBreakdown,
   updateMessageRequestCost,
   updateMessageRequestDetails,
   updateMessageRequestDetailsDurably,
@@ -591,6 +594,36 @@ describe("Lease Budget Decrement after trackCostToRedis", () => {
     await drainAsyncTasks();
 
     expect(SessionTracker.refreshObservedSession).not.toHaveBeenCalled();
+  });
+
+  it("persists a prepaid request cost directly and settles only provider budgets", async () => {
+    const session = createSession({
+      originalModel,
+      redirectedModel: originalModel,
+      sessionId: "prepaid-session",
+      messageId: 5002,
+    });
+    session.prepaidBilling = true;
+    await ProxyResponseHandler.dispatch(session, createNonStreamResponse(usage));
+    await drainAsyncTasks();
+    expect(updateMessageRequestWinnerCost).toHaveBeenCalledWith(
+      5002,
+      expect.anything(),
+      expect.objectContaining({ total: "0.0105" })
+    );
+    expect(updateMessageRequestCostWithBreakdown).not.toHaveBeenCalled();
+    expect(RateLimitService.trackCost).toHaveBeenCalledWith(
+      null,
+      99,
+      session.sessionId,
+      0.0105,
+      expect.objectContaining({ userId: undefined })
+    );
+    expect(RateLimitService.settleLeaseBudgets).toHaveBeenCalledWith({
+      requestId: 5002,
+      cost: 0.0105,
+      entities: { provider: { id: 99, resetModes: { "5h": undefined, daily: "fixed" } } },
+    });
   });
 
   it("should settle all windows and entity types in one call (non-stream)", async () => {

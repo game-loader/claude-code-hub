@@ -65,7 +65,13 @@ function getAuthCookieFromHeader(
   return undefined;
 }
 
-export async function resolveAuth(c: Context, tier: AuthTier): Promise<ResolvedAuth | Response> {
+type AuthOptions = { acceptUserApiKeyHeader?: boolean };
+
+export async function resolveAuth(
+  c: Context,
+  tier: AuthTier,
+  options?: AuthOptions
+): Promise<ResolvedAuth | Response> {
   if (tier === "public") {
     return {
       session: null,
@@ -87,11 +93,16 @@ export async function resolveAuth(c: Context, tier: AuthTier): Promise<ResolvedA
   }
 
   const allowReadOnlyAccess = tier === "read";
-  const [{ validateAuthToken }, credentialType] = await Promise.all([
+  const [auth, credentialType] = await Promise.all([
     import("@/lib/auth"),
     classifyCredential(extracted.token, extracted.source),
   ]);
-  const session = await validateAuthToken(extracted.token, { allowReadOnlyAccess });
+  // Account checkout accepts the user's API key even when browser sessions are opaque.
+  const validate =
+    tier === "read" && options?.acceptUserApiKeyHeader && extracted.source === "api-key"
+      ? auth.validateKey
+      : auth.validateAuthToken;
+  const session = await validate(extracted.token, { allowReadOnlyAccess });
   if (!session) {
     return createProblemResponse({
       status: 401,
@@ -192,9 +203,9 @@ async function classifyOpaqueSessionCredential(
   }
 }
 
-export function requireAuth(tier: AuthTier): MiddlewareHandler {
+export function requireAuth(tier: AuthTier, options?: AuthOptions): MiddlewareHandler {
   return async (c, next) => {
-    const resolved = await resolveAuth(c, tier);
+    const resolved = await resolveAuth(c, tier, options);
     if (resolved instanceof Response) return resolved;
 
     c.set("auth", resolved);

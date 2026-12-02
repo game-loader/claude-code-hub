@@ -102,6 +102,7 @@ export class ProxyMessageService {
     }
 
     const messageRequest = await createMessageRequest({
+      prepaid_billing: session.prepaidBilling,
       provider_id: provider.id,
       user_id: authState.user.id,
       key: authState.apiKey,

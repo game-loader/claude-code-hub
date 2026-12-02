@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const generateSessionIdMock = vi.hoisted(() => vi.fn(() => "sess_generated"));
 
+const getPrepaidBalance = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
+vi.mock("@/repository/prepaid-wallet", () => ({ getPrepaidBalance }));
+
 const rateLimitServiceMock = {
   checkTotalCostLimit: vi.fn(),
   checkAndTrackKeyUserSession: vi.fn(),
@@ -122,6 +125,7 @@ describe("ProxyRateLimitGuard - key daily limit enforcement", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    getPrepaidBalance.mockResolvedValue(null);
     generateSessionIdMock.mockReturnValue("sess_generated");
 
     rateLimitServiceMock.checkTotalCostLimit.mockResolvedValue({ allowed: true });
@@ -638,5 +642,39 @@ describe("ProxyRateLimitGuard - key daily limit enforcement", () => {
     const keyDailyIdx = callOrder.indexOf("key_daily");
     const userDailyIdx = callOrder.indexOf("user_daily");
     expect(keyDailyIdx).toBeLessThan(userDailyIdx);
+  });
+  it("uses shared prepaid credit before any monetary limits, and retains resource limits", async () => {
+    const { ProxyRateLimitGuard } = await import("@/app/v1/_lib/proxy/rate-limit-guard");
+    getPrepaidBalance.mockResolvedValue("0.000000000000001");
+    const session = createSession({
+      user: { rpm: 12, limitMonthlyUsd: 1 },
+      key: { limitTotalUsd: 1 },
+    });
+    await ProxyRateLimitGuard.ensure(session);
+    expect(session.prepaidBilling).toBe(true);
+    expect(rateLimitServiceMock.checkTotalCostLimit).not.toHaveBeenCalled();
+    expect(rateLimitServiceMock.checkCostLimitsWithLease).not.toHaveBeenCalled();
+    expect(rateLimitServiceMock.checkAndTrackKeyUserSession).toHaveBeenCalled();
+    expect(rateLimitServiceMock.checkRpmLimit).toHaveBeenCalledWith(1, "user", 12);
+  });
+
+  it.each(["0.000000000000000", "-0.000001"])(
+    "refuses new calls at balance %s without restoring periodic credit",
+    async (balance) => {
+      const { ProxyRateLimitGuard } = await import("@/app/v1/_lib/proxy/rate-limit-guard");
+      getPrepaidBalance.mockResolvedValue(balance);
+      await expect(ProxyRateLimitGuard.ensure(createSession())).rejects.toMatchObject({
+        limitType: "prepaid_balance",
+        resetTime: null,
+      });
+      expect(rateLimitServiceMock.checkCostLimitsWithLease).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not treat an unavailable wallet store as an account with periodic billing", async () => {
+    const { ProxyRateLimitGuard } = await import("@/app/v1/_lib/proxy/rate-limit-guard");
+    getPrepaidBalance.mockRejectedValue(new Error("wallet unavailable"));
+    await expect(ProxyRateLimitGuard.ensure(createSession())).rejects.toThrow("wallet unavailable");
+    expect(rateLimitServiceMock.checkCostLimitsWithLease).not.toHaveBeenCalled();
   });
 });

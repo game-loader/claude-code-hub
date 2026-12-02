@@ -155,6 +155,30 @@ export const keys = pgTable('keys', {
   keysDeletedAtIdx: index('idx_keys_deleted_at').on(table.deletedAt),
 }));
 
+// A wallet exists from the first confirmed payment, including when the balance is zero.
+export const prepaidWallets = pgTable('prepaid_wallets', {
+  userId: integer('user_id').primaryKey().references(() => users.id),
+  balanceUsd: numeric('balance_usd', { precision: 30, scale: 15 }).notNull(),
+});
+
+export const quotaTopups = pgTable('quota_topups', {
+  orderNo: varchar('order_no', { length: 32 }).primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  merchantId: varchar('merchant_id', { length: 64 }).notNull(),
+  amountFen: integer('amount_fen').notNull(),
+  creditUsd: integer('credit_usd').notNull(),
+  qrUrl: text('qr_url'),
+  providerOrderNo: varchar('provider_order_no', { length: 128 }),
+  payNo: varchar('pay_no', { length: 128 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+}, (table) => ({
+  userOrders: index('idx_quota_topups_user_created').on(table.userId, table.createdAt.desc()),
+  providerOrder: uniqueIndex('uniq_quota_topups_provider_order').on(table.merchantId, table.providerOrderNo),
+  payment: uniqueIndex('uniq_quota_topups_payment').on(table.merchantId, table.payNo),
+  positiveAmount: check('quota_topups_positive_amount', sql`${table.amountFen} > 0 AND ${table.creditUsd} > 0`),
+}));
+
 // Provider Vendors table - 以官网域名聚合的供应商实体（与 key/providerGroup 字段无关）
 export const providerVendors = pgTable('provider_vendors', {
   id: serial('id').primaryKey(),
@@ -538,6 +562,7 @@ export const providerEndpointProbeLogs = pgTable('provider_endpoint_probe_logs',
 // Message Request table
 export const messageRequest = pgTable('message_request', {
   id: serial('id').primaryKey(),
+  prepaidBilling: boolean('prepaid_billing').notNull().default(false),
   providerId: integer('provider_id').notNull(),
   userId: integer('user_id').notNull(),
   key: varchar('key').notNull(),

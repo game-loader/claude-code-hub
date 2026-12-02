@@ -68,6 +68,7 @@
   "RATE_LIMIT_5H_ROLLING_EXCEEDED": "5小时滚动窗口消费超限：当前 ${current} USD（限制：${limit} USD）。消费将在过去5小时内逐渐释放",
   "RATE_LIMIT_WEEKLY_EXCEEDED": "周消费超限：当前 ${current} USD（限制：${limit} USD）。将于 {resetTime} 重置",
   "RATE_LIMIT_MONTHLY_EXCEEDED": "月消费超限：当前 ${current} USD（限制：${limit} USD）。将于 {resetTime} 重置",
+  "PREPAID_BALANCE_EMPTY": "账号充值余额已用尽，请充值后继续使用。",
   "RATE_LIMIT_TOTAL_EXCEEDED": "总消费上限已达到：${current} / ${limit} USD",
   "RATE_LIMIT_CONCURRENT_SESSIONS_EXCEEDED": "并发 Session 超限：当前 {current} 个（限制：{limit} 个）。请等待活跃 Session 完成",
   "RESOURCE_BUSY": "资源正在使用中",

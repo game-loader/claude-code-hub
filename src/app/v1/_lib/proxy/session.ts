@@ -158,6 +158,7 @@ export class ProxySession {
   readonly clientAbortSignal: AbortSignal | null; // 客户端中断信号
   userName: string;
   authState: AuthState | null;
+  prepaidBilling = false;
   provider: Provider | null;
   messageContext: MessageContext | null;
 

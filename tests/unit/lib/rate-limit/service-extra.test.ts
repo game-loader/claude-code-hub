@@ -544,6 +544,23 @@ describe("RateLimitService - other quota paths", () => {
     expect(current).toBeCloseTo(7.5, 10);
   });
 
+  it("tracks only supplier windows for prepaid usage", async () => {
+    const { RateLimitService } = await import("@/lib/rate-limit");
+    await RateLimitService.trackCost(null, 9, "prepaid-session", 0.04, {
+      provider5hResetMode: "fixed",
+    });
+    const increments = pipelineCalls.filter(([command]) => command === "incrbyfloat");
+    expect(increments).toHaveLength(3);
+    expect(pipelineCalls.filter(([command]) => command === "eval").map((call) => call[3])).toEqual([
+      "provider:9:cost_5h_fixed",
+    ]);
+    expect(
+      increments.every(
+        ([, key, amount]) => String(key).startsWith("provider:9:") && amount === 0.04
+      )
+    ).toBe(true);
+  });
+
   it("trackCost：5h fixed 模式应使用固定窗口 key 而不是 rolling Lua", async () => {
     const { RateLimitService } = await import("@/lib/rate-limit");
 

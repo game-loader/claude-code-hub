@@ -6634,7 +6634,8 @@ async function updateRequestCostFromUsage(
     });
 
     if (cost.gt(0)) {
-      if (winnerLoserAware) {
+      // Wallet settlement must commit with the cost write, even in buffered logging mode.
+      if (winnerLoserAware || session.prepaidBilling) {
         await updateMessageRequestWinnerCost(messageId, cost, storedBreakdown);
       } else {
         await updateMessageRequestCostWithBreakdown(messageId, cost, storedBreakdown);
@@ -7222,36 +7223,46 @@ async function trackCostToRedis(
     const costFloat = parseFloat(cost.toString());
 
     // 追踪到 Redis（使用 session.sessionId）
-    await RateLimitService.trackCost(key.id, provider.id, session.sessionId ?? "", costFloat, {
-      userId: user.id,
-      key5hResetMode: key.limit5hResetMode,
-      keyResetTime: key.dailyResetTime,
-      keyResetMode: key.dailyResetMode,
-      provider5hResetMode: provider.limit5hResetMode,
-      providerResetTime: provider.dailyResetTime,
-      providerResetMode: provider.dailyResetMode,
-      user5hResetMode: user.limit5hResetMode,
-      userResetTime: user.dailyResetTime,
-      userResetMode: user.dailyResetMode,
-      requestId: eventId,
-      createdAtMs,
-    });
+    await RateLimitService.trackCost(
+      session.prepaidBilling ? null : key.id,
+      provider.id,
+      session.sessionId ?? "",
+      costFloat,
+      {
+        userId: session.prepaidBilling ? undefined : user.id,
+        key5hResetMode: key.limit5hResetMode,
+        keyResetTime: key.dailyResetTime,
+        keyResetMode: key.dailyResetMode,
+        provider5hResetMode: provider.limit5hResetMode,
+        providerResetTime: provider.dailyResetTime,
+        providerResetMode: provider.dailyResetMode,
+        user5hResetMode: user.limit5hResetMode,
+        userResetTime: user.dailyResetTime,
+        userResetMode: user.dailyResetMode,
+        requestId: eventId,
+        createdAtMs,
+      }
+    );
 
     await RateLimitService.settleLeaseBudgets({
       requestId: eventId,
       cost: costFloat,
       entities: {
-        key: {
-          id: key.id,
-          resetModes: { "5h": key.limit5hResetMode, daily: key.dailyResetMode },
-        },
-        user: {
-          id: user.id,
-          resetModes: {
-            "5h": user.limit5hResetMode,
-            daily: user.dailyResetMode,
-          },
-        },
+        key: session.prepaidBilling
+          ? undefined
+          : {
+              id: key.id,
+              resetModes: { "5h": key.limit5hResetMode, daily: key.dailyResetMode },
+            },
+        user: session.prepaidBilling
+          ? undefined
+          : {
+              id: user.id,
+              resetModes: {
+                "5h": user.limit5hResetMode,
+                daily: user.dailyResetMode,
+              },
+            },
         provider: {
           id: provider.id,
           resetModes: {

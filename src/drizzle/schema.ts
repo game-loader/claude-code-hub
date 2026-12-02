@@ -161,6 +161,23 @@ export const prepaidWallets = pgTable('prepaid_wallets', {
   balanceUsd: numeric('balance_usd', { precision: 30, scale: 15 }).notNull(),
 });
 
+// The active checkout configuration is separate from credentials for outstanding orders.
+export const ltzfSettings = pgTable('ltzf_settings', {
+  id: integer('id').primaryKey().default(1),
+  enabled: boolean('enabled').notNull(),
+  merchantId: varchar('merchant_id', { length: 64 }).notNull(),
+  notifyUrl: text('notify_url').notNull(),
+  fenPerUsd: integer('fen_per_usd'),
+}, (table) => ({
+  singleton: check('ltzf_settings_singleton', sql`${table.id} = 1`),
+  priceRange: check('ltzf_settings_price_range', sql`${table.fenPerUsd} BETWEEN 1 AND 99999`),
+}));
+
+export const ltzfMerchantCredentials = pgTable('ltzf_merchant_credentials', {
+  merchantId: varchar('merchant_id', { length: 64 }).primaryKey(),
+  encryptedSecret: text('encrypted_secret').notNull(),
+});
+
 export const quotaTopups = pgTable('quota_topups', {
   orderNo: varchar('order_no', { length: 32 }).primaryKey(),
   userId: integer('user_id').notNull().references(() => users.id),

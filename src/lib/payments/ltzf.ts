@@ -1,9 +1,16 @@
 import "server-only";
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import {
+  isLtzfMerchantId,
+  parseLtzfFen,
+  parseLtzfHttpsUrl,
+  parseLtzfNotifyUrl,
+  parseLtzfPrice,
+} from "./ltzf-validation";
 
-type LtzfMerchant = { merchantId: string; secret: string };
-type LtzfCheckout = LtzfMerchant & { notifyUrl: string; fenPerUsd: number };
+export type LtzfMerchant = { merchantId: string; secret: string };
+export type LtzfCheckout = LtzfMerchant & { notifyUrl: string; fenPerUsd: number };
 
 export type VerifiedPayment = {
   merchantId: string;
@@ -14,12 +21,8 @@ export type VerifiedPayment = {
 };
 
 const API_ORIGIN = "https://api.ltzf.cn";
-const NOTIFY_PATH = "/api/payments/ltzf/notify";
 const ORDER_NO = /^[a-fA-F0-9]{32}$/;
 const IDENTIFIER = /^[a-zA-Z0-9_-]+$/;
-const DNS_NAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
-const LOCAL_SUFFIX =
-  /(?:\.(?:localhost|local|localdomain|internal|lan|test|invalid|example|onion)|\.home\.arpa)$/;
 const NOTIFICATION_SIGNED_FIELDS = [
   "code",
   "mch_id",
@@ -38,44 +41,25 @@ function isOrderNo(value: unknown): value is string {
   return typeof value === "string" && ORDER_NO.test(value);
 }
 
-function parseFen(value: unknown): number | null {
-  if (typeof value !== "string") return null;
-  const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
-  if (!parts) return null;
-  const fen = Number(parts[1] + (parts[2] ?? "").padEnd(2, "0"));
-  return Number.isSafeInteger(fen) && fen > 0 ? fen : null;
+export function getLtzfEnvironment() {
+  return {
+    merchantId: process.env.LTZF_MCH_ID?.trim() ?? "",
+    secret: process.env.LTZF_KEY?.trim() ?? "",
+    notifyUrl: process.env.LTZF_NOTIFY_URL?.trim() ?? "",
+    cnyPerUsd: process.env.LTZF_CNY_PER_USD?.trim() ?? "",
+  };
 }
 
-function parseHttpsUrl(value: string): URL | null {
-  // Require a literal authority and path. URL parsing alone normalizes backslashes and whitespace.
-  if (!/^https:\/\/[^/@?#]+\//i.test(value) || /[\s\\#]/.test(value)) return null;
-  return URL.parse(value);
+export function getLtzfMerchant(config = getLtzfEnvironment()): LtzfMerchant | null {
+  const { merchantId, secret } = config;
+  return isLtzfMerchantId(merchantId) && secret ? { merchantId, secret } : null;
 }
 
-function parseNotifyUrl(value: string): string | null {
-  const url = parseHttpsUrl(value);
-  if (
-    !url ||
-    value.slice(value.indexOf("/", "https://".length)) !== NOTIFY_PATH ||
-    !DNS_NAME.test(url.hostname) ||
-    LOCAL_SUFFIX.test(url.hostname)
-  ) {
-    return null;
-  }
-  return url.href;
-}
-
-export function getLtzfMerchant(): LtzfMerchant | null {
-  const merchantId = process.env.LTZF_MCH_ID?.trim();
-  const secret = process.env.LTZF_KEY?.trim();
-  return isIdentifier(merchantId) && secret ? { merchantId, secret } : null;
-}
-
-export function getLtzfCheckout(): LtzfCheckout | null {
-  const merchant = getLtzfMerchant();
-  const notifyUrl = parseNotifyUrl(process.env.LTZF_NOTIFY_URL?.trim() ?? "");
-  const fenPerUsd = parseFen(process.env.LTZF_CNY_PER_USD?.trim());
-  if (!merchant || !notifyUrl || fenPerUsd === null || fenPerUsd > 99_999) return null;
+export function getLtzfCheckout(config = getLtzfEnvironment()): LtzfCheckout | null {
+  const merchant = getLtzfMerchant(config);
+  const notifyUrl = parseLtzfNotifyUrl(config.notifyUrl);
+  const fenPerUsd = parseLtzfPrice(config.cnyPerUsd);
+  if (!merchant || !notifyUrl || fenPerUsd === null) return null;
   return { ...merchant, notifyUrl, fenPerUsd };
 }
 
@@ -145,7 +129,7 @@ export async function createNativePayment(
   config: LtzfCheckout,
   { orderNo, amountFen, description }: { orderNo: string; amountFen: number; description: string }
 ): Promise<string> {
-  const notifyUrl = parseNotifyUrl(config.notifyUrl);
+  const notifyUrl = parseLtzfNotifyUrl(config.notifyUrl);
   if (
     !notifyUrl ||
     !isIdentifier(config.merchantId) ||
@@ -171,7 +155,7 @@ export async function createNativePayment(
     config.secret,
     { time_expire: "10m" }
   );
-  const qrUrl = typeof data.QRcode_url === "string" ? parseHttpsUrl(data.QRcode_url) : null;
+  const qrUrl = typeof data.QRcode_url === "string" ? parseLtzfHttpsUrl(data.QRcode_url) : null;
   if (!qrUrl || qrUrl.origin !== API_ORIGIN || qrUrl.pathname === "/") {
     throw new Error("LTZF_INVALID_RESPONSE");
   }
@@ -204,7 +188,7 @@ export async function queryNativePayment(
     },
     merchant.secret
   );
-  const amountFen = parseFen(data.total_fee);
+  const amountFen = parseLtzfFen(data.total_fee);
   if (
     data.mch_id !== merchant.merchantId ||
     data.out_trade_no !== orderNo ||
@@ -244,7 +228,7 @@ export function verifyNotification(
     fields[key] = value;
   }
 
-  const amountFen = parseFen(fields.total_fee);
+  const amountFen = parseLtzfFen(fields.total_fee);
   if (
     fields.code !== "0" ||
     fields.mch_id !== merchant.merchantId ||

@@ -195,6 +195,39 @@
     "extractionConfigHelpLabel": "Show header extraction JSON help",
     "resetToDefault": "Reset to default"
   },
+  "ltzf": {
+    "title": "LTZF WeChat Pay",
+    "description": "Configure WeChat Pay for prepaid balance top-ups.",
+    "enabled": "Allow new top-ups",
+    "enabledHint": "Pausing new top-ups still allows existing orders to settle.",
+    "merchantId": "Merchant ID",
+    "secret": "Merchant secret",
+    "keepSecret": "Leave blank to keep the current secret.",
+    "newSecret": "A merchant secret is required to enable new top-ups.",
+    "notifyUrl": "Payment callback URL",
+    "notifyUrlHint": "Enter the public HTTPS address ending in {path}.",
+    "cnyPerUsd": "CNY price for 1 USD of credit",
+    "cnyPerUsdHint": "Enter an amount from 0.01 to 999.99 with up to two decimal places.",
+    "source": {
+      "environment": "Current settings come from environment variables.",
+      "database": "Current settings are stored in the database."
+    },
+    "loading": "Loading payment settings…",
+    "retry": "Retry loading",
+    "save": "Save payment settings",
+    "saving": "Saving payment settings…",
+    "saved": "Payment settings saved.",
+    "errors": {
+      "loadFailed": "Could not load payment settings.",
+      "saveFailed": "Could not save payment settings. Try again.",
+      "invalid_merchant": "Enter a merchant ID using only letters A–Z, digits, hyphens or underscores.",
+      "invalid_callback": "Enter a valid public HTTPS callback URL with the required path.",
+      "invalid_price": "Enter a price from 0.01 to 999.99 with up to two decimal places.",
+      "secret_required": "Enter a merchant secret.",
+      "invalid_secret": "Enter a valid merchant secret.",
+      "storage_key_unavailable": "The encryption key for storing payment settings is unavailable. Check the server configuration."
+    }
+  },
   "section": {
     "autoCleanup": {
       "description": "Automatically clean up historical log data on schedule to free up database storage space.",

@@ -4,14 +4,9 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/drizzle/db";
 import { prepaidWallets, quotaTopups, users } from "@/drizzle/schema";
-import {
-  createNativePayment,
-  getLtzfCheckout,
-  getLtzfMerchant,
-  queryNativePayment,
-  type VerifiedPayment,
-} from "@/lib/payments/ltzf";
+import { createNativePayment, queryNativePayment, type VerifiedPayment } from "@/lib/payments/ltzf";
 import { TopupError, type TopupOrder, type TopupOverview } from "@/lib/payments/types";
+import { getActiveLtzfCheckout, getLtzfMerchantForOrder } from "./ltzf-settings";
 import { getPrepaidBalance } from "./prepaid-wallet";
 
 type Row = typeof quotaTopups.$inferSelect;
@@ -37,9 +32,13 @@ export async function listTopups(userId: number): Promise<TopupOverview> {
     .where(eq(quotaTopups.userId, userId))
     .orderBy(desc(quotaTopups.createdAt))
     .limit(10);
-  const [balanceUsd, rows] = await Promise.all([getPrepaidBalance(userId), history]);
+  const [balanceUsd, rows, checkout] = await Promise.all([
+    getPrepaidBalance(userId),
+    history,
+    getActiveLtzfCheckout(),
+  ]);
   return {
-    fenPerUsd: getLtzfCheckout()?.fenPerUsd ?? null,
+    fenPerUsd: checkout?.fenPerUsd ?? null,
     balanceUsd,
     orders: rows.map(presentOrder),
   };
@@ -50,7 +49,7 @@ export async function startTopup(
   creditUsd: number,
   description: string
 ): Promise<TopupOrder> {
-  const config = getLtzfCheckout();
+  const config = await getActiveLtzfCheckout();
   if (!config) throw new TopupError("disabled");
   if (!Number.isSafeInteger(creditUsd) || creditUsd < 1 || creditUsd > 1000)
     throw new TopupError("mismatch");
@@ -157,8 +156,8 @@ export async function syncTopup(userId: number, orderNo: string): Promise<TopupO
     .where(and(eq(quotaTopups.orderNo, orderNo), eq(quotaTopups.userId, userId)));
   if (!order) throw new TopupError("missing");
   if (order.paidAt) return presentOrder(order);
-  const merchant = getLtzfMerchant();
-  if (!merchant || merchant.merchantId !== order.merchantId) throw new TopupError("disabled");
+  const merchant = await getLtzfMerchantForOrder(order.merchantId);
+  if (!merchant) throw new TopupError("disabled");
   let payment: VerifiedPayment | null;
   try {
     payment = await queryNativePayment(merchant, orderNo);

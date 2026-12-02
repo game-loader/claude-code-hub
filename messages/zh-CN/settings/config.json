@@ -5,6 +5,39 @@
   "siteSettingsDesc": "配置站点标题、货币显示单位与仪表盘统计展示策略。",
   "autoCleanup": "自动日志清理",
   "autoCleanupDesc": "定时自动清理历史日志数据，释放数据库存储空间。",
+  "ltzf": {
+    "title": "蓝兔支付（微信支付）",
+    "description": "配置用于充值预付余额的微信支付。",
+    "enabled": "允许创建充值订单",
+    "enabledHint": "暂停创建新订单后，已有订单仍可结算。",
+    "merchantId": "商户号",
+    "secret": "商户密钥",
+    "keepSecret": "留空可保留当前密钥。",
+    "newSecret": "启用新充值订单需要填写商户密钥。",
+    "notifyUrl": "支付回调地址",
+    "notifyUrlHint": "请输入以 {path} 结尾的公网 HTTPS 地址。",
+    "cnyPerUsd": "每 1 美元额度的人民币价格",
+    "cnyPerUsdHint": "请输入 0.01 至 999.99 之间的金额，最多保留两位小数。",
+    "source": {
+      "environment": "当前设置来自环境变量。",
+      "database": "当前设置保存在数据库中。"
+    },
+    "loading": "正在加载支付设置…",
+    "retry": "重试加载",
+    "save": "保存支付设置",
+    "saving": "正在保存支付设置…",
+    "saved": "支付设置已保存。",
+    "errors": {
+      "loadFailed": "无法加载支付设置。",
+      "saveFailed": "无法保存支付设置，请重试。",
+      "invalid_merchant": "商户号仅可包含英文字母、数字、连字符或下划线。",
+      "invalid_callback": "请输入包含指定路径的有效公网 HTTPS 回调地址。",
+      "invalid_price": "请输入 0.01 至 999.99 之间的价格，最多保留两位小数。",
+      "secret_required": "请输入商户密钥。",
+      "invalid_secret": "请输入有效的商户密钥。",
+      "storage_key_unavailable": "用于保存支付设置的加密密钥不可用，请检查服务器配置。"
+    }
+  },
   "section": {
     "siteParams": {
       "title": "站点参数",

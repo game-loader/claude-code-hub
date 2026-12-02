@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   startTopup: vi.fn(),
   syncTopup: vi.fn(),
   settleTopup: vi.fn(),
+  getLtzfMerchantForOrder: vi.fn(),
   validateAuthToken: vi.fn(),
   validateKey: vi.fn(),
   getTranslations: vi.fn(),
@@ -31,6 +32,9 @@ vi.mock("@/repository/quota-topups", () => ({
   startTopup: mocks.startTopup,
   syncTopup: mocks.syncTopup,
   settleTopup: mocks.settleTopup,
+}));
+vi.mock("@/repository/ltzf-settings", () => ({
+  getLtzfMerchantForOrder: mocks.getLtzfMerchantForOrder,
 }));
 vi.mock("next-intl/server", () => ({ getTranslations: mocks.getTranslations }));
 vi.mock("@/lib/auth", () => ({
@@ -331,8 +335,7 @@ async function expectNotifyFailure(response: Response, status: number) {
 
 describe("LTZF notification route", () => {
   beforeEach(() => {
-    vi.stubEnv("LTZF_MCH_ID", merchantId);
-    vi.stubEnv("LTZF_KEY", secret);
+    mocks.getLtzfMerchantForOrder.mockResolvedValue({ merchantId, secret });
     mocks.settleTopup.mockResolvedValue(undefined);
   });
 
@@ -404,7 +407,7 @@ describe("LTZF notification route", () => {
   });
 
   test("rejects a notification when merchant configuration is unavailable", async () => {
-    vi.stubEnv("LTZF_KEY", undefined);
+    mocks.getLtzfMerchantForOrder.mockResolvedValue(null);
     await expectNotifyFailure(await notify(notifyRequest(signedForm())), 503);
     expect(mocks.settleTopup).not.toHaveBeenCalled();
   });

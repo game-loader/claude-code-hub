@@ -195,6 +195,39 @@
     "extractionConfigHelpLabel": "ヘッダー抽出 JSON のヘルプを表示",
     "resetToDefault": "既定に戻す"
   },
+  "ltzf": {
+    "title": "LTZF の WeChat Pay",
+    "description": "前払い残高のチャージに使う WeChat Pay を設定します。",
+    "enabled": "新規チャージを受け付ける",
+    "enabledHint": "新規受付を停止しても、既存の注文は決済できます。",
+    "merchantId": "加盟店 ID",
+    "secret": "加盟店シークレット",
+    "keepSecret": "空欄のまま保存すると、現在のシークレットを保持します。",
+    "newSecret": "新規チャージを受け付けるには、加盟店シークレットが必要です。",
+    "notifyUrl": "決済コールバック URL",
+    "notifyUrlHint": "末尾が {path} の公開 HTTPS URL を入力してください。",
+    "cnyPerUsd": "1 USD 分の残高の価格（人民元）",
+    "cnyPerUsdHint": "0.01 から 999.99 までの金額を小数点以下 2 桁以内で入力してください。",
+    "source": {
+      "environment": "現在の設定は環境変数から読み込まれています。",
+      "database": "現在の設定はデータベースに保存されています。"
+    },
+    "loading": "決済設定を読み込んでいます…",
+    "retry": "読み込みを再試行",
+    "save": "決済設定を保存",
+    "saving": "決済設定を保存しています…",
+    "saved": "決済設定を保存しました。",
+    "errors": {
+      "loadFailed": "決済設定を読み込めませんでした。",
+      "saveFailed": "決済設定を保存できませんでした。もう一度お試しください。",
+      "invalid_merchant": "加盟店 ID には半角の英数字、ハイフン、アンダースコアのみを使用してください。",
+      "invalid_callback": "指定されたパスを含む有効な公開 HTTPS URL を入力してください。",
+      "invalid_price": "0.01 から 999.99 までの価格を小数点以下 2 桁以内で入力してください。",
+      "secret_required": "加盟店シークレットを入力してください。",
+      "invalid_secret": "有効な加盟店シークレットを入力してください。",
+      "storage_key_unavailable": "決済設定を保存するための暗号化キーを利用できません。サーバー設定を確認してください。"
+    }
+  },
   "section": {
     "autoCleanup": {
       "description": "スケジュールに従って履歴ログを自動的にクリーンアップし、データベース容量を解放します。",

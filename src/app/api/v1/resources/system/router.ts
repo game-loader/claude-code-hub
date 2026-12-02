@@ -18,6 +18,7 @@ import {
   getSystemTimezone,
   updateSystemSettings,
 } from "./handlers";
+import { registerLtzfSettingsRoutes } from "./ltzf-settings";
 
 export const systemRouter = new OpenAPIHono({
   defaultHook: (result, c) => {
@@ -147,3 +148,5 @@ systemRouter.openapi(
   }),
   getSystemTimezone as never
 );
+
+registerLtzfSettingsRoutes(systemRouter);

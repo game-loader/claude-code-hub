@@ -5,6 +5,7 @@ import { getEnvConfig } from "@/lib/config/env.schema";
 import { getSystemSettings } from "@/repository/system-config";
 import { SettingsPageHeader } from "../_components/settings-page-header";
 import { AutoCleanupForm } from "./_components/auto-cleanup-form";
+import { LtzfSettingsForm } from "./_components/ltzf-settings-form";
 import { SettingsConfigSkeleton } from "./_components/settings-config-skeleton";
 import { SystemSettingsForm } from "./_components/system-settings-form";
 
@@ -28,6 +29,13 @@ export default async function SettingsConfigPage({
       <Suspense fallback={<SettingsConfigSkeleton />}>
         <SettingsConfigContent locale={locale} />
       </Suspense>
+      <Section
+        title={t("config.ltzf.title")}
+        description={t("config.ltzf.description")}
+        icon="smartphone"
+      >
+        <LtzfSettingsForm />
+      </Section>
     </>
   );
 }

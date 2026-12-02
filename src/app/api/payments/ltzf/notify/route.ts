@@ -1,4 +1,5 @@
-import { getLtzfMerchant, verifyNotification } from "@/lib/payments/ltzf";
+import { verifyNotification } from "@/lib/payments/ltzf";
+import { getLtzfMerchantForOrder } from "@/repository/ltzf-settings";
 
 export const runtime = "nodejs";
 
@@ -55,7 +56,7 @@ export async function POST(request: Request): Promise<Response> {
     const params = await readNotification(request);
     if (params instanceof Response) return params;
 
-    const merchant = getLtzfMerchant();
+    const merchant = await getLtzfMerchantForOrder(params.get("mch_id") ?? "");
     if (!merchant) return fail(503);
     const payment = verifyNotification(merchant, params);
     if (!payment) return fail(400);

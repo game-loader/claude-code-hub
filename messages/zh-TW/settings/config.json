@@ -195,6 +195,39 @@
     "extractionConfigHelpLabel": "顯示請求標頭提取 JSON 說明",
     "resetToDefault": "恢復預設"
   },
+  "ltzf": {
+    "title": "藍兔支付（微信支付）",
+    "description": "設定用於儲值預付餘額的微信支付。",
+    "enabled": "允許建立儲值訂單",
+    "enabledHint": "暫停建立新訂單後，既有訂單仍可結算。",
+    "merchantId": "商戶代號",
+    "secret": "商戶金鑰",
+    "keepSecret": "留空可保留目前的金鑰。",
+    "newSecret": "開放建立儲值訂單前，請填寫商戶金鑰。",
+    "notifyUrl": "付款回呼網址",
+    "notifyUrlHint": "請輸入以 {path} 結尾的公開 HTTPS 網址。",
+    "cnyPerUsd": "每 1 美元額度的人民幣價格",
+    "cnyPerUsdHint": "請輸入 0.01 至 999.99 之間的金額，最多兩位小數。",
+    "source": {
+      "environment": "目前的設定來自環境變數。",
+      "database": "目前的設定儲存在資料庫中。"
+    },
+    "loading": "正在載入付款設定…",
+    "retry": "重試載入",
+    "save": "儲存付款設定",
+    "saving": "正在儲存付款設定…",
+    "saved": "付款設定已儲存。",
+    "errors": {
+      "loadFailed": "無法載入付款設定。",
+      "saveFailed": "無法儲存付款設定，請重試。",
+      "invalid_merchant": "商戶代號僅可包含英文字母、數字、連字號或底線。",
+      "invalid_callback": "請輸入包含指定路徑的有效公開 HTTPS 回呼網址。",
+      "invalid_price": "請輸入 0.01 至 999.99 之間的價格，最多兩位小數。",
+      "secret_required": "請輸入商戶金鑰。",
+      "invalid_secret": "請輸入有效的商戶金鑰。",
+      "storage_key_unavailable": "用於儲存付款設定的加密金鑰無法使用，請檢查伺服器設定。"
+    }
+  },
   "section": {
     "autoCleanup": {
       "description": "定時自動清理歷史日誌資料，釋放資料庫儲存空間。",
